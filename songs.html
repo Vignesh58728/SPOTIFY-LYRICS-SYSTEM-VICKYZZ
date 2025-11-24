@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VICKYZZ SPOTIFY LYRICS SYSTEM</title>
+    <style>
+        /* CSS styles go here */
+        /* See the CSS section below */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            position: relative;
+            min-height: 100vh;
+            font-family: Arial, sans-serif;
+            overflow-x: hidden;
+        }
+
+        /* Fullscreen background image in grayscale (keeps content untouched) */
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background: url('Screenshot 2025-11-24 220008.png') center/cover no-repeat fixed;
+            filter: grayscale(100%) contrast(1) brightness(0.95);
+            z-index: -2;
+        }
+
+        /* Semi-transparent dark overlay to improve readability */
+        body::after {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background: linear-gradient(rgba(0,0,0,0.45), rgba(0,0,0,0.45));
+            z-index: -1;
+            pointer-events: none;
+        }
+        
+        .lyrics-container {
+            max-width: 600px;
+            margin: 50px auto 50px auto;
+            padding: 20px;
+            background-color: rgba(18, 18, 18, 0.9); 
+            color: #b3b3b3; /* Light gray for inactive text */
+            font-family: Arial, sans-serif;
+            border-radius: 8px;
+            overflow-y: scroll;
+            height: 400px; /* Define a height for scrolling */
+            backdrop-filter: blur(10px);
+            box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.37);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            position: relative;
+            z-index: 2;
+        }
+        
+        .lyrics-container::-webkit-scrollbar {
+            display: none;
+        }
+        
+        .lyrics-container {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        .lyric-line {
+            display: block; /* Makes each span take its own line */
+            padding: 8px 0;
+            transition: color 0.3s ease, font-weight 0.3s ease, transform 0.3s ease;
+            cursor: pointer; /* Suggests the lines are interactive */
+            line-height: 1.4;
+        }
+        /* Style for the currently 'active' line */
+        .lyric-line.active {
+            color: #ffffff; /* Bright white for the active line */
+            font-weight: bold;
+            font-size: 1.2em;
+            transform: scale(1.05); /* Slightly bigger */
+            text-shadow: 0 0 5px rgba(255, 255, 255, 0.5);
+        }
+        .song-title {
+            color: #1DB954; /* Spotify Green */
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        
+        /* Social icons below the lyrics box */
+        .socials {
+            max-width: 600px;
+            margin: 10px auto 50px auto;
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            z-index: 2;
+        }
+        .social-link {
+            width: 44px;
+            height: 44px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(255,255,255,0.06);
+            border-radius: 8px;
+            transition: transform .15s ease, background .15s ease;
+            text-decoration: none;
+        }
+        .social-link svg {
+            width: 24px;
+            height: 24px;
+            opacity: 0.95;
+        }
+        /* GitHub uses a near-black brand color */
+        .social-link.github svg {
+            fill: #181717;
+        }
+        .social-link:hover {
+            transform: translateY(-3px);
+            background: rgba(255,255,255,0.12);
+        }
+        /* Player styles */
+        .player {
+            max-width: 600px;
+            margin: 20px auto 10px auto;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            color: #fff;
+            position: relative;
+            z-index: 2;
+        }
+        .player-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .play-btn {
+            width: 46px;
+            height: 46px;
+            border-radius: 8px;
+            border: none;
+            background: rgba(255,255,255,0.06);
+            color: white;
+            font-size: 18px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .play-btn:active { transform: scale(.98); }
+        .time { font-size: 13px; color: #dcdcdc; }
+        .time .sep { margin: 0 6px; opacity: .6 }
+        .player-center { flex: 1; }
+        .progress { width: 100%; appearance: none; height: 6px; background: rgba(255,255,255,0.08); border-radius: 6px; }
+        .progress::-webkit-slider-thumb { appearance: none; width: 12px; height: 12px; border-radius: 50%; background: #1DB954; box-shadow: 0 0 0 6px rgba(29,185,84,0.12); cursor: pointer; }
+        .progress::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: #1DB954; border: none; }
+        .player-right { min-width: 130px; display:flex; justify-content:flex-end }
+        .file-label { display:inline-flex; align-items:center; gap:8px; cursor:pointer; padding:8px 10px; border-radius:8px; background: rgba(255,255,255,0.04); }
+        .file-input { display:none }
+        .file-text { font-size:13px; color:#dcdcdc }
+        /* Playlist styles */
+        .playlist-container {
+            max-width: 600px;
+            margin: 0 auto 50px auto;
+            background-color: rgba(18, 18, 18, 0.9);
+            border-radius: 8px;
+            padding: 15px;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.37);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            position: relative;
+            z-index: 2;
+            max-height: 250px;
+            overflow-y: auto;
+        }
+        .playlist-container::-webkit-scrollbar { display: none; }
+        .playlist-container { -ms-overflow-style: none; scrollbar-width: none; }
+        .playlist-title {
+            color: #1DB954;
+            font-size: 14px;
+            margin-bottom: 10px;
+            font-weight: bold;
+        }
+        .playlist-item {
+            padding: 10px;
+            margin: 5px 0;
+            background: rgba(255,255,255,0.04);
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background .15s ease;
+            font-size: 13px;
+            color: #b3b3b3;
+        }
+        .playlist-item:hover {
+            background: rgba(255,255,255,0.08);
+        }
+        .playlist-item.active {
+            background: rgba(29,185,84,0.2);
+            color: #1DB954;
+            font-weight: bold;
+        }
+        .playlist-controls {
+            display: flex;
+            gap: 8px;
+            margin-top: 10px;
+        }
+        .playlist-btn {
+            flex: 1;
+            padding: 8px;
+            background: rgba(255,255,255,0.06);
+            border: 1px solid rgba(29,185,84,0.3);
+            color: #dcdcdc;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+        .playlist-btn:active { transform: scale(.98); }
+    </style>
+</head>
+<body>
+
+    <!-- Music player (custom) -->
+    <div class="player">
+        <audio id="audio"></audio>
+        <div class="player-left">
+            <button id="playBtn" class="play-btn" aria-label="Play">▶</button>
+            <div class="time">
+                <span id="currentTime">0:00</span>
+                <span class="sep">/</span>
+                <span id="durationTime">0:00</span>
+            </div>
+        </div>
+        <div class="player-center">
+            <input id="progress" class="progress" type="range" min="0" max="100" value="0" aria-label="Seek" />
+        </div>
+        <div class="player-right">
+            <label class="file-label">
+                <input id="fileInput" class="file-input" type="file" accept="audio/*" />
+                <span class="file-text">Choose audio</span>
+            </label>
+        </div>
+    </div>
+
+    <div class="lyrics-container">
+        <h2 class="song-title">Polladha Boomi — Transliteration</h2>
+
+        <span class="lyric-line active" data-time="00:00">Polladha Boomi Bolippodum Aala</span>
+        <span class="lyric-line" data-time="00:04">Munnaala Ponaa Narukkaatho Kaala</span>
+        <span class="lyric-line" data-time="00:08">Anboda Ninnaa Thala Vanangum Ooru</span>
+        <span class="lyric-line" data-time="00:12">Aavesam Aana Uyiredukkum Paaru</span>
+
+        <span class="lyric-line" data-time="00:16">Veeraapputhaan Venaam Aiyya</span>
+        <span class="lyric-line" data-time="00:20">Veettoda Iru Nee Thonaiyaaga</span>
+        <span class="lyric-line" data-time="00:24">Soolaayutham Nee Thookkunaa</span>
+        <span class="lyric-line" data-time="00:28">Villangam Varumae Vinaiyaaga</span>
+
+        <span class="lyric-line" data-time="00:32">Un Meesa Murukkaala</span>
+        <span class="lyric-line" data-time="00:36">Kodi Yethu Yethu</span>
+        <span class="lyric-line" data-time="00:40">Muppaattan Kolam Kaakka</span>
+        <span class="lyric-line" data-time="00:44">Varalaara Maathu</span>
+
+        <span class="lyric-line" data-time="00:48">Un Meesa Murukkaala</span>
+        <span class="lyric-line" data-time="00:52">Kodi Yethu Yethu</span>
+        <span class="lyric-line" data-time="00:56">Muppaattan Kolam Kaakka</span>
+        <span class="lyric-line" data-time="01:00">Varalaara Maathu</span>
+
+        <span class="lyric-line" data-time="01:04">Aagaasama Ninna Nama</span>
+        <span class="lyric-line" data-time="01:08">Annaanthu Paakkum Jillaavae</span>
+        <span class="lyric-line" data-time="01:12">Appaaviya Thallaaduna</span>
+        <span class="lyric-line" data-time="01:16">Mallaandhu Povom Mannaave</span>
+
+        <span class="lyric-line" data-time="01:20">Oottaandiya Aanaalumae</span>
+        <span class="lyric-line" data-time="01:24">Ulloora Venum Oru Dhillu</span>
+        <span class="lyric-line" data-time="01:28">Yemaathura Aala Ellaam</span>
+        <span class="lyric-line" data-time="01:32">Enkuda Modhavara Sollu</span>
+
+        <span class="lyric-line" data-time="01:36">Yaar Mela Yaar Keezha Podaatha Ruleu</span>
+        <span class="lyric-line" data-time="01:40">Poraada Ennaatti Maaraathae Naalu</span>
+        <span class="lyric-line" data-time="01:44">Kuththeetti Mela Paanjaalum</span>
+        <span class="lyric-line" data-time="01:48">Goyyaala Keezha Saanjaalum</span>
+        <span class="lyric-line" data-time="01:52">Veththaana Aalaa Naanum</span>
+        <span class="lyric-line" data-time="01:56">Aaga Maatten Moochae Ponaalum</span>
+
+        <span class="lyric-line" data-time="02:00">Melum Kandhriga — Sivappu Manjal Pachai</span>
+        <span class="lyric-line" data-time="02:04">Sivappu Manjal Pachai — Asuran</span>
+        <span class="lyric-line" data-time="02:08">Adithya Varma — SeemaRaja</span>
+        <span class="lyric-line" data-time="02:12">Master — Natpe Thunai</span>
+        <span class="lyric-line" data-time="02:16">Saamy Square — Music</span>
+
+        <span class="lyric-line" data-time="02:20">Hey Polladha Boomi Bolippodum Aala</span>
+        <span class="lyric-line" data-time="02:24">Munnaala Ponaa Narukkaatho Kaala</span>
+
+        <span class="lyric-line" data-time="02:28">Kattaariyum Kodaaliyum</span>
+        <span class="lyric-line" data-time="02:32">Kaiyendhum Vaazhva Maathaatho</span>
+        <span class="lyric-line" data-time="02:36">Pachchondhiyaa Vaazhaatha</span>
+        <span class="lyric-line" data-time="02:40">Un Thanmaanam Oora Kaakkaatho</span>
+
+        <span class="lyric-line" data-time="02:44">Manvaasana Unmelathaan</span>
+        <span class="lyric-line" data-time="02:48">Makkaama Veesum Kudikondu</span>
+        <span class="lyric-line" data-time="02:52">Un Perula Paththooraiyum</span>
+        <span class="lyric-line" data-time="02:56">Pattaavaa Podum Governmentu</span>
+
+        <span class="lyric-line" data-time="03:00">Aathaadi En Mavan Thaanae</span>
+        <span class="lyric-line" data-time="03:04">Asagaaya Sooran</span>
+        <span class="lyric-line" data-time="03:08">Kaatteri Vandhaalum</span>
+        <span class="lyric-line" data-time="03:12">Kalangaatha Veeran</span>
+
+        <span class="lyric-line" data-time="03:16">Komberi Mookkan Un Koottu</span>
+        <span class="lyric-line" data-time="03:20">Koottaavae Serum En Paattu</span>
+        <span class="lyric-line" data-time="03:24">Gummaalam Poda Naanum</span>
+        <span class="lyric-line" data-time="03:28">Serndhae Vaaren Okay Alrightu</span>
+
+        <span class="lyric-line" data-time="03:32">Un Meesa Murukkaala</span>
+        <span class="lyric-line" data-time="03:36">Kodi Yethu Yethu</span>
+        <span class="lyric-line" data-time="03:40">Muppaattan Kolam Kaakka</span>
+        <span class="lyric-line" data-time="03:44">Varalaara Maathu</span>
+
+        <span class="lyric-line" data-time="03:48">Un Meesa Murukkaala</span>
+        <span class="lyric-line" data-time="03:52">Kodi Yethu Yethu</span>
+        <span class="lyric-line" data-time="03:56">Muppaattan Kolam Kaakka</span>
+        <span class="lyric-line" data-time="04:00">Varalaara Maathu</span>
+        </div>
+
+        <div class="socials" aria-label="Social links">
+            <a href="https://www.instagram.com/saivignesh_vi/?utm_source=ig_web_button_share_sheet" class="social-link instagram" aria-label="Instagram" target="_blank" rel="noopener">
+                <!-- Instagram SVG with gradient fill -->
+                <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+                    <defs>
+                        <linearGradient id="igGrad" x1="0" x2="1" y1="0" y2="1">
+                            <stop offset="0%" stop-color="#f58529"/>
+                            <stop offset="25%" stop-color="#dd2a7b"/>
+                            <stop offset="50%" stop-color="#8134af"/>
+                            <stop offset="100%" stop-color="#515bd4"/>
+                        </linearGradient>
+                    </defs>
+                    <path fill="url(#igGrad)" d="M7 2h10a5 5 0 0 1 5 5v10a5 5 0 0 1-5 5H7a5 5 0 0 1-5-5V7a5 5 0 0 1 5-5z"/>
+                    <!-- camera circle and small dot in white to mimic brand glyph -->
+                    <circle cx="12" cy="12" r="3.2" fill="#ffffff" />
+                    <circle cx="18.4" cy="6" r="1.1" fill="#ffffff" />
+                </svg>
+            </a>
+            <a href="https://github.com/Vignesh58728/Java-song-lyrics" class="social-link github" aria-label="GitHub" target="_blank" rel="noopener">
+                <!-- GitHub SVG (brand color applied via CSS) -->
+                <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+                    <path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.2c-3.3.7-4-1.6-4-1.6-.6-1.5-1.5-1.9-1.5-1.9-1.3-.9.1-.9.1-.9 1.4.1 2.1 1.4 2.1 1.4 1.2 2.1 3.2 1.5 4 .1.1-.9.5-1.5.9-1.8-2.6-.3-5.3-1.3-5.3-5.8 0-1.3.5-2.4 1.3-3.3-.1-.3-.6-1.5.1-3.1 0 0 1-.3 3.3 1.3a11.4 11.4 0 0 1 6 0c2.3-1.6 3.3-1.3 3.3-1.3.7 1.6.2 2.8.1 3.1.8.9 1.3 2 1.3 3.3 0 4.5-2.7 5.5-5.3 5.8.5.4.9 1.2.9 2.4v3.6c0 .3.2.7.8.6A12 12 0 0 0 12 .5z"/>
+                </svg>
+            </a>
+        </div>
+
+    <!-- Playlist -->
+    <div class="playlist-container">
+        <div class="playlist-title">📋 Playlist</div>
+        <div id="playlistItems"></div>
+        <div class="playlist-controls">
+            <button id="prevBtn" class="playlist-btn">⏮ Previous</button>
+            <button id="nextBtn" class="playlist-btn">Next ⏭</button>
+            <button id="clearPlaylistBtn" class="playlist-btn">Clear</button>
+        </div>
+    </div>
+
+    <script>
+        // Playlist management
+        let playlist = [];
+        let currentIndex = 0;
+
+        const playlistItemsEl = document.getElementById('playlistItems');
+        const prevBtn = document.getElementById('prevBtn');
+        const nextBtn = document.getElementById('nextBtn');
+        const clearPlaylistBtn = document.getElementById('clearPlaylistBtn');
+
+        // Player + lyrics sync
+        const audio = document.getElementById('audio');
+        const playBtn = document.getElementById('playBtn');
+        const progress = document.getElementById('progress');
+        const currentTimeEl = document.getElementById('currentTime');
+        const durationTimeEl = document.getElementById('durationTime');
+        const fileInput = document.getElementById('fileInput');
+
+        const lines = Array.from(document.querySelectorAll('.lyric-line'));
+        // Parse data-time (format MM:SS or HH:MM:SS) to seconds
+        function parseTimeString(t) {
+            if (!t) return 0;
+            const parts = t.split(':').map(Number).reverse();
+            let seconds = 0;
+            if (parts[0]) seconds += parts[0];
+            if (parts[1]) seconds += parts[1] * 60;
+            if (parts[2]) seconds += parts[2] * 3600;
+            return seconds;
+        }
+
+        const times = lines.map(l => parseTimeString(l.dataset.time));
+
+        function formatTime(sec) {
+            if (!isFinite(sec)) return '0:00';
+            sec = Math.floor(sec);
+            const m = Math.floor(sec / 60);
+            const s = sec % 60;
+            return `${m}:${s.toString().padStart(2,'0')}`;
+        }
+
+        // Playlist UI update
+        function updatePlaylistUI() {
+            playlistItemsEl.innerHTML = '';
+            playlist.forEach((item, idx) => {
+                const div = document.createElement('div');
+                div.className = `playlist-item ${idx === currentIndex ? 'active' : ''}`;
+                div.textContent = item.name;
+                div.addEventListener('click', () => {
+                    currentIndex = idx;
+                    loadSongFromPlaylist(idx);
+                    updatePlaylistUI();
+                });
+                playlistItemsEl.appendChild(div);
+            });
+        }
+
+        function loadSongFromPlaylist(idx) {
+            if (idx < 0 || idx >= playlist.length) return;
+            const item = playlist[idx];
+            audio.src = item.url;
+            audio.load();
+            audio.play().catch(() => {});
+            updatePlaylistUI();
+        }
+
+        // Play/pause
+        playBtn.addEventListener('click', () => {
+            if (!audio.src) return;
+            if (audio.paused) audio.play(); else audio.pause();
+        });
+
+        audio.addEventListener('play', () => playBtn.textContent = '⏸');
+        audio.addEventListener('pause', () => playBtn.textContent = '▶');
+
+        // Auto-play next song when current ends
+        audio.addEventListener('ended', () => {
+            if (currentIndex < playlist.length - 1) {
+                currentIndex++;
+                loadSongFromPlaylist(currentIndex);
+            }
+        });
+
+        // Update progress and highlight lyrics on timeupdate
+        audio.addEventListener('timeupdate', () => {
+            if (audio.duration) {
+                const pct = (audio.currentTime / audio.duration) * 100;
+                progress.value = pct;
+            }
+            currentTimeEl.textContent = formatTime(audio.currentTime);
+
+            // Find active line: last time <= currentTime
+            let activeIndex = -1;
+            for (let i = 0; i < times.length; i++) {
+                if (audio.currentTime >= times[i]) activeIndex = i;
+                else break;
+            }
+            lines.forEach((ln, idx) => {
+                if (idx === activeIndex) {
+                    if (!ln.classList.contains('active')) {
+                        ln.classList.add('active');
+                        ln.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    }
+                } else {
+                    ln.classList.remove('active');
+                }
+            });
+        });
+
+        audio.addEventListener('loadedmetadata', () => {
+            durationTimeEl.textContent = formatTime(audio.duration);
+        });
+
+        // Seek via range
+        let isSeeking = false;
+        progress.addEventListener('input', () => {
+            isSeeking = true;
+            if (audio.duration) {
+                const t = (progress.value / 100) * audio.duration;
+                currentTimeEl.textContent = formatTime(t);
+            }
+        });
+        progress.addEventListener('change', () => {
+            if (audio.duration) audio.currentTime = (progress.value / 100) * audio.duration;
+            isSeeking = false;
+        });
+
+        // Click on lyric to seek
+        lines.forEach(ln => {
+            ln.addEventListener('click', () => {
+                const t = parseTimeString(ln.dataset.time);
+                if (audio.src) {
+                    audio.currentTime = t;
+                    if (audio.paused) audio.play();
+                }
+            });
+        });
+
+        // Load local file via file input (add to playlist)
+        fileInput.addEventListener('change', (e) => {
+            const files = e.target.files;
+            if (!files) return;
+            for (let file of files) {
+                const url = URL.createObjectURL(file);
+                playlist.push({ name: file.name, url: url });
+            }
+            updatePlaylistUI();
+            // Auto-load first song if playlist was empty
+            if (playlist.length === 1) {
+                currentIndex = 0;
+                loadSongFromPlaylist(0);
+            }
+        });
+
+        // Playlist controls
+        prevBtn.addEventListener('click', () => {
+            if (currentIndex > 0) {
+                currentIndex--;
+                loadSongFromPlaylist(currentIndex);
+            }
+        });
+
+        nextBtn.addEventListener('click', () => {
+            if (currentIndex < playlist.length - 1) {
+                currentIndex++;
+                loadSongFromPlaylist(currentIndex);
+            }
+        });
+
+        clearPlaylistBtn.addEventListener('click', () => {
+            playlist = [];
+            currentIndex = 0;
+            audio.src = '';
+            audio.pause();
+            updatePlaylistUI();
+        });
+
+        // Optional: provide a small sample audio if you want a fallback (commented)
+        // audio.src = 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3';
+        // audio.load();
+    </script>
+
+</body>
+</html>
